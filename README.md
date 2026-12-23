@@ -53,13 +53,12 @@ Given a live First-Person View (FPV) video stream from a roof-mounted WiFi camer
   <tr>
     <td align="center">
       <strong>The FPV RC Car</strong><br>
-      <img src="assets/car.jpg" alt="FPV RC Car" width="280">
+      <img src="assets/fpv_car_toy.jpeg" alt="FPV RC Car" width="280">
     </td>
     <td align="center">
       <strong>Race Track (Top-Down)</strong><br>
-      <img src="assets/track.jpg" alt="Race Track Top-Down View" width="280">
+      <img src="assets/track.jpeg" alt="Race Track Top-Down View" width="280">
     </td>
-    
   </tr>
 </table>
 
