@@ -6,10 +6,19 @@ hardware:                       # used from the hardware step onward
   control_port: 23458
   rtsp_url: "rtsp://172.16.11.1/live/ch00_1"
   heartbeat_hz: 20
+  # Raw byte values (0-255) for the UDP packet. Measure with: python -m src.hardware.calibrate
+  steering_center: 0x80         # protocol neutral
+  steering_min: 0x40            # full left lock  (wheel 0%)
+  steering_max: 0xC0            # full right lock (wheel 100%)
+  steering_trim_byte: 2         # [MEASURE] added to steering_center so wheel 50% drives straight
+  steering_step_byte: 4         # one A/D key press in the calibration tool
+  throttle_stop: 0x80           # motor off (speed 0%)
+  throttle_deadband_byte: 0x81  # [MEASURE] first byte that moves the car cleanly (speed just above 0%)
+  throttle_max_byte: 0xA7S       # [MEASURE] fastest safe byte (speed 100%)
 
 sim:
   fps: 30                       # simulated camera frame rate (one step = one frame)
-  latency_ms: 200               # [MEASURE] total delay between the car moving and you seeing it
+  latency_ms: 170               # [MEASURE] total delay between the car moving and you seeing it
 
   track:
     image: assets/track.jpeg
@@ -34,7 +43,7 @@ sim:
   camera:                       # approximate match to the real FPV screenshot
     size: [640, 360]
     hfov_deg: 90                # bigger = wider view, far things look smaller
-    height_cm: 3.7              # bigger = lane looks narrower
+    height_cm: 4.0              # bigger = lane looks narrower
     pitch_deg: 2.0              # bigger = looks further down, horizon moves up
     forward_cm: 3.5             # lens position ahead of the rear axle
 
@@ -44,14 +53,14 @@ sim:
     background: [165, 180, 185]
 
   car:
-    length_cm: 7.5              # [MEASURE] lane check uses the 4 body corners;
-    width_cm: 3.2               # [MEASURE] set both to 0 to check only the center
-    wheelbase_cm: 4.7           # [MEASURE]
-    min_turn_radius_cm: 9.0     # [MEASURE]
+    length_cm: 7.0              # [MEASURE] lane check uses the 4 body corners;
+    width_cm: 3.0               # [MEASURE] set both to 0 to check only the center
+    wheelbase_cm: 4.0           # [MEASURE]
+    min_turn_radius_cm: 12.0     # [MEASURE]
     steering_trim_pct: 0.0      # [MEASURE] added to every wheel command (+ = pulls right)
     steering_rate_pct_s: 300    # [MEASURE] how fast the wheels can turn, wheel% per second
     throttle_deadband_pct: 15   # [MEASURE] speed% at or below this does not move the car
-    max_speed_cm_s: 30          # [MEASURE] speed at 100%
+    max_speed_cm_s: 63.3          # [MEASURE] speed at 100%
 
   perturb:                      # lighting noise for benchmarks, redrawn at every reset()
     enabled: false
