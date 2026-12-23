@@ -1,0 +1,70 @@
+# Single source of truth for every tunable number.
+# [MEASURE] = a guess, not measured yet. Replace it after hardware characterization.
+
+hardware:                       # used from the hardware step onward
+  car_ip: "172.16.11.1"
+  control_port: 23458
+  rtsp_url: "rtsp://172.16.11.1/live/ch00_1"
+  heartbeat_hz: 20
+
+sim:
+  fps: 30                       # simulated camera frame rate (one step = one frame)
+  latency_ms: 200               # [MEASURE] total delay between the car moving and you seeing it
+
+  track:
+    image: assets/track.jpeg
+    mat_size_cm: [70, 100]      # [MEASURE] width, length of the pink board
+    px_per_cm: 15               # resolution of the top-down map
+    # Points below are pixels in the ORIGINAL photo, [x, y].
+    # Board corners: top-left, top-right, bottom-right, bottom-left (top-left is outside the photo).
+    corners: [[-54, 8], [1013, 33], [1069, 1479], [26, 1603]]
+    # The photo cuts off a piece of the outer line at the top hairpin; this redraws it.
+    outer_line_patch: [[2, 148], [-5, 185], [-8, 230], [-8, 310], [-6, 350], [2, 397]]
+    line_width_px: 9            # thickness of the redrawn line
+    line_threshold: 0.72        # darker than this fraction of the mat brightness = black line
+    shadow_kernel_px: 31        # must be wider than a drawn line
+    # Lines across the lane, [left end, right end] as the driver sees them.
+    start_line: [[827, 470], [995, 470]]
+    # Must be crossed in this order before a lap counts (stops shortcut laps).
+    checkpoints:
+      - [[187, 300], [-8, 300]]        # top hairpin
+      - [[724, 800], [552, 800]]       # middle corridor
+      - [[232, 1295], [32, 1295]]      # bottom hairpin
+
+  camera:                       # approximate match to the real FPV screenshot
+    size: [640, 360]
+    hfov_deg: 90                # bigger = wider view, far things look smaller
+    height_cm: 3.7              # bigger = lane looks narrower
+    pitch_deg: 2.0              # bigger = looks further down, horizon moves up
+    forward_cm: 3.5             # lens position ahead of the rear axle
+
+  colors_bgr:
+    mat: [170, 85, 190]
+    floor: [150, 160, 165]
+    background: [165, 180, 185]
+
+  car:
+    length_cm: 7.5              # [MEASURE] lane check uses the 4 body corners;
+    width_cm: 3.2               # [MEASURE] set both to 0 to check only the center
+    wheelbase_cm: 4.7           # [MEASURE]
+    min_turn_radius_cm: 9.0     # [MEASURE]
+    steering_trim_pct: 0.0      # [MEASURE] added to every wheel command (+ = pulls right)
+    steering_rate_pct_s: 300    # [MEASURE] how fast the wheels can turn, wheel% per second
+    throttle_deadband_pct: 15   # [MEASURE] speed% at or below this does not move the car
+    max_speed_cm_s: 30          # [MEASURE] speed at 100%
+
+  perturb:                      # lighting noise for benchmarks, redrawn at every reset()
+    enabled: false
+    seed: 0
+    brightness: [0.75, 1.2]     # random gain range
+    glare_strength: 90          # brightness of the glare spot, 0-255
+    glare_radius_px: 60
+    blur_px: 3                  # odd number, 1 = no blur
+
+  manual:                       # keyboard driving
+    wheel_step_pct: 5
+    speed_step_pct: 5
+
+perception: {}                  # filled in at the perception step
+control: {}                     # filled in at the control step
+recording: {}                   # filled in at the recording step
