@@ -77,7 +77,7 @@ Multiple throttle bytes were timed over a measured 70 cm straight section to ver
 ### Turning Radius Measurement
 Full-lock steering circles were driven and traced directly on the floor. With a 7 cm car length, the traced inner circle spans ~20 cm in diameter, giving a center-of-vehicle turning radius of **12.0 cm** (`min_turn_radius_cm: 12.0`):
 
-![Turning Radius Floor Measurement](../assets/turning_radius_measurement.jpg)
+![Turning Radius Floor Measurement](../assets/turning_radius_measurement.jpeg)
 
 ---
 
