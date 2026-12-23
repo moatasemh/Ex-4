@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+checkpoints/
+*.pth
+
+# Recordings & heavy run artifacts (keep small sample clips in assets/ only)
+recordings/
+runs/
+*.mp4
+*.avi
+*.mkv
+*.log
