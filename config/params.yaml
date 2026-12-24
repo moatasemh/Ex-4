@@ -173,4 +173,68 @@ control:                        # src/control/controller.py
     steer: 1.0                  # turn towards the last known side, 1.0 = full lock
     speed_pct: 40
     stop_after_s: 1.0           # then stop
-recording: {}                   # filled in at the recording step
+
+control_real:                   # real car only (src/run_real.py); everything else comes from `control`
+  speed_scale: 0.7              # factor on all speeds in `control`; + / - change it while running
+  speed_scale_step: 0.05
+  speed_scale_min: 0.3
+  speed_scale_max: 1.2
+  outside_cm: 5.3               # replaces control.steering.outside_cm; --no-swing sets it to 0
+  stale_frame_stop_s: 0.5       # no new camera frame for this long = stop (docs/SRS.md FR-8.1)
+  lost_lane_stop_s: 1.0         # lane not visible for this long = stop
+  restart_lock_s: 1.0           # after a stop, SPACE must be left alone this long before it starts a race
+  min_frame_dt_s: 0.015         # frames arriving in a burst are treated as at least this far apart
+
+recording:                      # src/recording/race_recorder.py
+  out_dir: recordings/races
+  queue_frames: 60              # frames that may wait for the disk (about 1.4 MB each)
+  fps_window_frames: 60         # frames used to measure the camera FPS before a race
+
+eval:                           # src/eval/benchmark.py and src/eval/train.py
+  sim:
+    nominal_s: 60               # one race
+    perturbed_s: 20             # short runs that start off-center, long enough for one lap
+    perturbed_starts:           # + = to the right
+      - {lateral_cm: 2.0, heading_deg: 10}
+      - {lateral_cm: -2.0, heading_deg: -10}
+    score:                      # formula: docs/TRAINING_AND_BENCHMARK.md
+      target_laps_min: 4        # this pace is worth 100 points
+      off_track_cost: 15        # points per % of the time off the lane
+      event_cost: 10            # points per lane departure per minute; high, so speed cannot buy it
+      jitter_cost: 1            # points per wheel% of average change between frames
+      nominal_weight: 0.7       # the rest is shared by the perturbed runs
+  real:
+    train_video: "recordings/raw_20261224_002836 - Trim.mp4"
+    validation_video: recordings/raw_20261224_002939.mp4
+    # A bigger move than this between two frames is a detection error, not driving:
+    # at full lock and top speed the car turns only about 12 degrees per frame.
+    jump_cm: 3.0
+    jump_deg: 30
+    score:
+      jump_cost: 2              # points per % of frame pairs with a jump
+      jitter_cost: 1
+  limits:                       # regression alarm, slightly looser than the Step 6 results
+    min_laps_60s: 4
+    max_off_track_pct: 2.5
+    min_detection_rate_pct: 97
+    max_avg_frame_ms: 10        # docs/SRS.md NFR-1
+  train:
+    min_gain: 0.05              # smaller score changes are not an improvement
+    shrink: 0.5                 # step size factor after a round without improvement
+    # What may be tuned: [step, lowest, highest], most promising first. Measured car, camera
+    # and latency values do not belong here, and neither do the thresholds that decide whether
+    # a lane counts as found: lowering those raises the detection rate without better vision.
+    sim_control:
+      control.steering.outside_cm: [0.5, 3.0, 7.0]
+      control.steering.lookahead_cm: [1.0, 8.0, 18.0]
+      control.speed.min_turn_pct: [2.0, 25.0, 45.0]
+      control.speed.max_pct: [2.5, 35.0, 60.0]
+      control.steering.kp: [0.25, 1.0, 4.0]
+      control.steering.kd: [0.01, 0.0, 0.1]
+      control.speed.slow_turn_deg: [5.0, 20.0, 90.0]
+    real_vision:
+      perception.profiles.real.ink_max_brightness: [0.03, 0.6, 0.9]
+      perception.profiles.real.dash_bonus: [0.5, 1.0, 5.0]
+      perception.profiles.real.dash_extend_cm: [0.5, 0.0, 3.0]
+      perception.profiles.real.dash_wall_gap_cm: [0.5, 1.0, 5.0]
+      perception.profiles.real.max_dash_cm: [0.5, 5.0, 10.0]

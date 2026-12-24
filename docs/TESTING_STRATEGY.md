@@ -53,12 +53,12 @@ python -m src.vision.annotate_video --input recordings/raw_20261224_002939.mp4 -
 | Crash, Ctrl+C or normal exit | 10 stop-and-center packets in about 0.5 s (FR-8.1) | Implemented, tested with a fake socket |
 | WiFi send error | Keep running and retry | Implemented, tested with a fake socket |
 | Lane lost | Search at reduced speed, stop after `stop_after_s` (1.0 s) | Implemented, tested |
-| No new frame for > 500 ms | Stop and center (FR-8.1) | **Not implemented for autonomous driving.** `LatestFrameReader` returns the old frame with its old timestamp, and the program that drives the real car must check it |
+| No new frame for > 500 ms | Stop and center (FR-8.1) | Implemented in `src/run_real.py` (`stale_frame_stop_s`), tested with a fake camera |
 
-**The real-car program does not exist yet. Before its first drive it must:**
-1. Stop when `time.perf_counter() - timestamp > 0.5`, with a test that feeds it a frozen timestamp.
-2. Run inside `with UDPCarDriver() as car:`, so that every exit stops the car.
-3. Have a stop key.
+**The real-car program is `python -m src.run_real`** (tests: `tests/test_run_real.py`). It has not driven the physical car yet, so do the checklist below before its first drive. It:
+1. Stops when no new frame arrives for `stale_frame_stop_s` (0.5 s) or the lane is lost for `lost_lane_stop_s` (1.0 s).
+2. Stops the car on every exit: `Q`, `ESC`, Ctrl+C or a crash.
+3. Uses `SPACE` as the start / stop key.
 
 ### Pre-race checklist
 
