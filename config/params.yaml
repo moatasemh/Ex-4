@@ -14,7 +14,7 @@ hardware:                       # used from the hardware step onward
   steering_step_byte: 4         # one A/D key press in the calibration tool
   throttle_stop: 0x80           # motor off (speed 0%)
   throttle_deadband_byte: 0x81  # [MEASURE] first byte that moves the car cleanly (speed just above 0%)
-  throttle_max_byte: 0xA7S       # [MEASURE] fastest safe byte (speed 100%)
+  throttle_max_byte: 0xA7       # [MEASURE] fastest safe byte (speed 100%)
 
 sim:
   fps: 30                       # simulated camera frame rate (one step = one frame)
@@ -59,7 +59,7 @@ sim:
     min_turn_radius_cm: 12.0     # [MEASURE]
     steering_trim_pct: 0.0      # [MEASURE] added to every wheel command (+ = pulls right)
     steering_rate_pct_s: 300    # [MEASURE] how fast the wheels can turn, wheel% per second
-    throttle_deadband_pct: 15   # [MEASURE] speed% at or below this does not move the car
+    throttle_deadband_pct: 0.0   # [MEASURE] speed% at or below this does not move the car
     max_speed_cm_s: 63.3          # [MEASURE] speed at 100%
 
   perturb:                      # lighting noise for benchmarks, redrawn at every reset()
@@ -74,6 +74,103 @@ sim:
     wheel_step_pct: 5
     speed_step_pct: 5
 
-perception: {}                  # filled in at the perception step
-control: {}                     # filled in at the control step
+perception:                     # src/vision/lane_detector.py, distances are cm on the mat
+  lane_half_width_cm: 6.0       # lane center to the inner edge of a solid line
+
+  # Everything that differs between the simulator and the real camera.
+  profiles:
+    sim:
+      hsv:                      # OpenCV ranges: H 0-179, S 0-255, V 0-255
+        mat_low: [135, 50, 60]
+        mat_high: [175, 255, 255]
+      ink_max_brightness: 0.76  # darker than this fraction of the mat around it = black line
+      horizon_row: 169.0        # image row of the horizon on a flat floor
+      camera_height_cm: 4.0     # lens height
+      dash_bonus: 1.2           # pull of the dashes, compared to 1.0 for "halfway between the lines"
+      dash_extend_cm: 0         # bridge the gaps between dashes, 0 = off
+      dash_wall_gap_cm: 0       # ink closer than this to a solid line is not a dash
+      max_dash_cm: 5.5          # longer ink is a solid line
+      edge_brightness_px: 0     # mat brightness assumed outside the view: 0 = average of the whole mat
+      max_rows_past_dash: 16    # end the centerline this many rows after the last dash, 16 = off
+    real:                       # fitted to recordings/*.mp4 and assets/sample_fpv.png
+      hsv:
+        mat_low: [130, 40, 60]  # lower S keeps the mat under glare
+        mat_high: [178, 255, 255]
+      ink_max_brightness: 0.76
+      horizon_row: 166.0
+      camera_height_cm: 3.85
+      dash_bonus: 3.0           # the real dashes are not exactly halfway: follow the dashes
+      dash_extend_cm: 1.5
+      dash_wall_gap_cm: 3.0
+      max_dash_cm: 7.5          # motion blur stretches the real dashes
+      edge_brightness_px: 25    # local average, so shadows at the edge of the view are not ink
+      max_rows_past_dash: 1
+
+  floor:                        # top-down view the lane is searched in
+    px_per_cm: 4
+    near_cm: 4                  # starts below the image: a visible line also tells where the lane is there
+    far_cm: 36                  # ignore everything further away than this
+    half_width_cm: 22
+
+  ink:
+    max_line_px: 9              # must be wider than a drawn line in the top-down view
+    min_mat_px: 500             # less pink than this = not looking at the mat
+    join_px: 3                  # repairs gaps in a line, must be smaller than the gap between dashes
+    min_dash_cm: 1.0            # smaller ink spots are dirt
+
+  score:                        # how much a floor position looks like the lane center
+    tolerance_cm: 2.0           # score drops from 1 to 0 when it is this far off the center
+    open_mat_cost: 0.5          # far away from every line
+    dash_blur_cm: 0.5
+    dash_gain: 2.0
+    off_mat_cost: 1.5
+    max_cost: 2.0               # on top of a solid line
+
+  scan:
+    rows: 16                    # number of scan rows along the lane
+    step_cm: 2.0                # distance between them
+    start_cm: 6.0               # first row, ahead of the rear axle (may be below the image)
+    start_rows: 4               # rows that a first guess covers in a straight line
+    start_offset_cm: 9          # first guesses: sideways range and step
+    start_offset_step_cm: 1.0
+    start_angle_deg: 75         # first guesses: angle range and step
+    start_angle_step_deg: 15
+    max_turn_deg: 24            # sharpest bend between two rows, and the steps tried
+    turn_step_deg: 8
+    paths_kept: 40              # more = finds harder lanes, but slower
+    turn_cost: 0.2              # prefer straight ...
+    turn_change_cost: 2.0       # ... and smooth paths
+    jump_cost: 0.3              # penalty per cm for jumping away from the last frame's lane
+    swing_cost: 0.7             # same per radian of direction
+    refine_cm: 1.0              # final fine-tuning: how far a point may slide sideways ...
+    refine_steps: 9
+    refine_sharpness: 4.0       # ... and how strongly it prefers the best spot
+    smooth_passes: 2
+    good_score: 0.3             # a row above this counts as seen lane
+    min_rows: 3                 # shorter paths are rejected
+    min_good_rows: 2            # fewer good rows = lane lost
+    min_confidence: 0.4         # average row score (0..1), below this = lane lost
+    min_turn_deg: 15            # smaller bends do not change the remembered turn direction
+
+control:                        # src/control/controller.py
+  steering:
+    kp: 2.55                     # 1.0 = drive the exact arc to the lookahead point
+    kd: 0.028                    # damping; too high = nervous
+    d_smoothing: 0.7            # 0 = raw derivative, close to 1 = very smooth
+    lookahead_cm: 12.3          # bigger = smoother but cuts corners
+    outside_cm: 5.3             # stay this far outside in sharp turns (car turns wider than the lane)
+    outside_from_deg: 7        # lane bend ahead where the shift begins ...
+    outside_full_deg: 107        # ... and where it is complete
+    outside_in_s: 0.09        # how fast the shift comes
+    outside_out_s: 0.37        # how slowly it goes away after the turn
+  speed:                        # speed% ; the car does not move below throttle_deadband_pct
+    max_pct: 48.5               # straights
+    min_turn_pct: 34.5          # sharp turns
+    slow_turn_deg: 44           # lane bend ahead that brings it down to min_turn_pct
+    slow_steer: 0.74             # same for steering effort (1.0 = full lock)
+    rise_pct_s: 80              # how fast it may speed up again
+  lost:                         # lane not visible
+    steer: 1.0                  # turn towards the last known side, 1.0 = full lock
+    speed_pct: 40
+    stop_after_s: 1.0           # then stop
 recording: {}                   # filled in at the recording step
