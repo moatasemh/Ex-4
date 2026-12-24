@@ -21,6 +21,7 @@ import numpy as np
 YELLOW, RED, GREEN = (0, 255, 255), (0, 0, 255), (0, 200, 0)
 WHITE, GREY, DARK = (255, 255, 255), (110, 110, 110), (30, 30, 30)
 FONT = cv2.FONT_HERSHEY_SIMPLEX
+MIN_MAT_AHEAD = 0.95  # real profile: less mat than this right in front = the car may be off the mat
 
 
 @dataclass
@@ -40,6 +41,7 @@ class LaneDetector:
         if profile not in self.cfg["profiles"]:
             raise ValueError(f"Unknown profile '{profile}': use {list(self.cfg['profiles'])}")
         self.profile = self.cfg["profiles"][profile]
+        self.is_real = profile == "real"
         camera = config["sim"]["camera"]
         self.size = tuple(camera["size"])
         self._build_floor_view(camera)
@@ -73,6 +75,12 @@ class LaneDetector:
         self.seen = seen > 0
         inner = cv2.erode(seen, np.ones((5, 5), np.uint8), borderValue=0)
         self.view_edge = self.seen & (inner == 0)
+        # The nearest visible floor straight ahead: one scan step deep, half a lane wide.
+        row, col = np.indices(self.seen.shape)
+        first_row = np.flatnonzero(self.seen.any(axis=1))[0]
+        near = row < first_row + self.cfg["scan"]["step_cm"] * self.scale
+        side_cm = np.abs((col + 0.5) / self.scale + self.y_left)
+        self.front = self.seen & near & (side_cm < self.cfg["lane_half_width_cm"] / 2)
 
     def _unroll(self, image, interpolation=cv2.INTER_LINEAR):
         return cv2.warpPerspective(image, self.top_to_image, self.top_size,
@@ -171,6 +179,7 @@ class LaneDetector:
         that is known: inside the camera view, or close enough to a line that is in view."""
         cfg, half = self.cfg["score"], self.cfg["lane_half_width_cm"]
         solid, dash, mat = self.find_ink(frame)
+        self.mat_ahead = np.count_nonzero(mat[self.front]) / np.count_nonzero(self.front)
         if not solid.any() and not dash.any():
             return np.zeros(solid.shape, np.float32), self.seen
         score, known = np.zeros(solid.shape, np.float32), self.seen
@@ -303,10 +312,15 @@ class LaneDetector:
             return LaneDetection(confidence=confidence, last_turn=self.last_turn)
 
         points = self._refine(points[:keep], score, floor_known)
+        # Real camera: a path with no row in view is only a guess next to a line at the edge.
+        # Fine while the car is on the mat, but off the mat it would hide that the lane is lost.
+        guess = self.is_real and not self._look_up(score, self.seen, *points.T)[1].any()
+        if guess and self.mat_ahead < MIN_MAT_AHEAD:
+            return LaneDetection(confidence=confidence, last_turn=self.last_turn)
         step = np.diff(points, axis=0)
         angles = np.unwrap(np.arctan2(step[:, 1], step[:, 0]))
         turn = float(angles[-1] - angles[0])
-        if abs(turn) > np.radians(scan["min_turn_deg"]):
+        if abs(turn) > np.radians(scan["min_turn_deg"]) and not guess:
             self.last_turn = int(np.sign(turn))
         self.last = LaneDetection(True, confidence, float(points[0, 1]), float(angles[0]),
                                   turn, self.last_turn, points)
