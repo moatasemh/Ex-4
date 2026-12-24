@@ -1,6 +1,6 @@
 """Drive the real car and record every race (Step 9). Connect to the car's WiFi first.
 
-    python -m src.run_real                       safe start: 70 % speed
+    python -m src.run_real                       start at control_real.speed_scale
     python -m src.run_real --speed-scale 0.5     slower
     python -m src.run_real --no-swing            follow the lane center in turns, no wide line
 
@@ -34,13 +34,16 @@ SAFE_DEFAULTS = {"speed_scale": 0.7, "speed_scale_step": 0.05, "speed_scale_min"
 
 
 def real_config(config, speed_scale=None, swing=True):
-    """Copy of the config in which `control` holds the real-car values."""
+    """Copy of the config in which `control` and the car model hold the real-car values."""
     config = copy.deepcopy(config)
     real = {**SAFE_DEFAULTS, **(config.get("control_real") or {})}
     if speed_scale is not None:
         real["speed_scale"] = speed_scale
     steering = config["control"]["steering"]
     steering["outside_cm"] = real.get("outside_cm", steering["outside_cm"]) if swing else 0.0
+    for section, keys in ((config["control"]["speed"], ("max_pct", "min_turn_pct")),
+                          (config["sim"]["car"], ("max_speed_cm_s", "throttle_deadband_pct"))):
+        section.update({key: real[key] for key in keys if key in real})
     config["control_real"] = real
     return config
 

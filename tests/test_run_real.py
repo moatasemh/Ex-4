@@ -1,4 +1,5 @@
 """Offline checks of the real-car race runner: no car, no network, no window, no recordings."""
+import copy
 import csv
 import sys
 import time
@@ -222,8 +223,31 @@ def test_real_config_only_changes_the_copy(base):
     assert real_config(base)["control_real"]["stale_frame_stop_s"] == 0.5
 
 
+def test_real_speed_and_car_model_overrides(runner, base):
+    before = copy.deepcopy(base)
+    base["control_real"].update(max_pct=61, min_turn_pct=47, max_speed_cm_s=111, throttle_deadband_pct=33)
+    before["control_real"] = copy.deepcopy(base["control_real"])
+    config = real_config(base)
+    speed, car = config["control"]["speed"], config["sim"]["car"]
+    assert (speed["max_pct"], speed["min_turn_pct"]) == (61, 47)
+    assert (car["max_speed_cm_s"], car["throttle_deadband_pct"]) == (111, 33)
+    assert base == before  # `control` and `sim` keep their own values
+    # The values from params.yaml reach the running controller, and its latency compensation.
+    real, used = runner.real, runner.controller
+    assert used.cfg["speed"]["min_turn_pct"] == pytest.approx(real["min_turn_pct"] * runner.speed_scale)
+    assert used.car["throttle_deadband_pct"] == real["throttle_deadband_pct"]
+    used.history.append((0.1, 50.0, 100.0))
+    assert used._motion_since_frame()[0] == pytest.approx(0.1 * real["max_speed_cm_s"])
+    used.history[0] = (0.1, 50.0, real["throttle_deadband_pct"])
+    assert used._motion_since_frame()[0] == 0
+    for key in ("max_pct", "min_turn_pct", "max_speed_cm_s", "throttle_deadband_pct"):
+        del base["control_real"][key]  # every override is optional
+    config = real_config(base)
+    assert config["control"]["speed"] == base["control"]["speed"] and config["sim"] == base["sim"]
+
+
 def test_speed_keys_scale_and_clamp(runner, base):
-    full = base["control"]["speed"]["max_pct"]
+    full = base["control_real"]["max_pct"]
     start = runner.speed_scale
     runner.on_key(ord("+"))
     runner.on_key(ord("]"))
