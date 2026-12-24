@@ -1,0 +1,77 @@
+{
+  "sim": {
+    "latency_ms": 170,
+    "laps_60s": 4.0,
+    "seconds": 60,
+    "clean_laps": 0,
+    "avg_lap_s": 14.075,
+    "off_track_events": 4,
+    "off_track_pct": 1.8333333333333333,
+    "avg_frame_ms": 2.6710051121820775,
+    "p95_frame_ms": 3.231150950705341,
+    "steering_jitter": 3.747209268434609,
+    "nominal_score": 35.32472678840376,
+    "perturbed": [
+      {
+        "lateral_cm": 2.0,
+        "heading_deg": 10,
+        "seconds": 20,
+        "laps": 1,
+        "clean_laps": 0,
+        "avg_lap_s": 14.2,
+        "off_track_events": 1,
+        "off_track_pct": 1.1666666666666667,
+        "avg_frame_ms": 2.652028576600666,
+        "p95_frame_ms": 3.068995848298073,
+        "steering_jitter": 3.368285559537932,
+        "score": 54.76551725736349
+      },
+      {
+        "lateral_cm": -2.0,
+        "heading_deg": -10,
+        "seconds": 20,
+        "laps": 1,
+        "clean_laps": 0,
+        "avg_lap_s": 14.533333333333333,
+        "off_track_events": 2,
+        "off_track_pct": 5.0,
+        "avg_frame_ms": 2.6534108200818687,
+        "p95_frame_ms": 3.1812767989322306,
+        "steering_jitter": 3.269208595546366,
+        "score": -35.05819942123444
+      }
+    ],
+    "sim_score": 27.683406427301986
+  },
+  "real": {
+    "train": {
+      "video": "recordings/raw_20261224_002836 - Trim.mp4",
+      "frames": 1199,
+      "detection_rate_pct": 99.08256880733946,
+      "avg_frame_ms": 3.115207739754015,
+      "p95_frame_ms": 3.6833292993833306,
+      "steering_jitter": 3.5526248931097304,
+      "centerline_jump_rate_pct": 3.8135593220338984,
+      "real_score": 87.90282527016193
+    },
+    "validation": {
+      "video": "recordings/raw_20261224_002939.mp4",
+      "frames": 756,
+      "detection_rate_pct": 98.41269841269842,
+      "avg_frame_ms": 3.076609404724011,
+      "p95_frame_ms": 3.6318572501841118,
+      "steering_jitter": 3.3189629308965927,
+      "centerline_jump_rate_pct": 2.845528455284553,
+      "real_score": 89.40267857123273
+    }
+  },
+  "checks": {
+    "sim laps in 60 s": true,
+    "sim off-track time": true,
+    "sim frame time": true,
+    "train detection rate": true,
+    "train frame time": true,
+    "validation detection rate": true,
+    "validation frame time": true
+  }
+}
