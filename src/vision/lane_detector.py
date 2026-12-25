@@ -51,6 +51,7 @@ class LaneDetector:
     def reset(self):
         self.last = LaneDetection()  # last VALID lane
         self.last_turn = 0
+        self.flip_count = 0          # real profile: bends in a row against last_turn
 
     # ------------------------------------------------------------- geometry
     def _build_floor_view(self, camera):
@@ -298,6 +299,7 @@ class LaneDetector:
 
     def detect(self, frame):
         scan = self.cfg["scan"]
+        flips_before, self.flip_count = self.flip_count, 0  # any other frame breaks the row
         score, floor_known = self.score_map(frame)
         path = self._follow(score, floor_known)
         points, known = path[:, :2], path[:, 3] > 0
@@ -321,10 +323,23 @@ class LaneDetector:
         angles = np.unwrap(np.arctan2(step[:, 1], step[:, 0]))
         turn = float(angles[-1] - angles[0])
         if abs(turn) > np.radians(scan["min_turn_deg"]) and not guess:
-            self.last_turn = int(np.sign(turn))
+            self._remember_turn(int(np.sign(turn)), float(angles[0]), flips_before)
         self.last = LaneDetection(True, confidence, float(points[0, 1]), float(angles[0]),
                                   turn, self.last_turn, points)
         return self.last
+
+    def _remember_turn(self, side, heading, flips_before):
+        """Update last_turn. Real camera: noise must not send the search for a lost lane the
+        wrong way, so a switch needs several frames, and a lane that itself still points far
+        to the old side does not count."""
+        if self.is_real and self.last_turn == -side:
+            if -side * heading > np.radians(self.profile["flip_max_away_deg"]):
+                return
+            self.flip_count = flips_before + 1
+            if self.flip_count < self.profile["flip_frames"]:
+                return
+            self.flip_count = 0
+        self.last_turn = side
 
     # -------------------------------------------------------------- overlay
     def draw_overlay(self, frame, detection, wheel_pct, speed_pct, target_cm=None):

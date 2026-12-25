@@ -1,5 +1,6 @@
 # Single source of truth for every tunable number.
-# [MEASURE] = a guess, not measured yet. Replace it after hardware characterization.
+# [MEASURE] = depends on the physical car or track: measure it again if the hardware changes.
+# How the current values were measured: docs/SIMULATOR_VALIDATION.md
 
 hardware:                       # used from the hardware step onward
   car_ip: "172.16.11.1"
@@ -10,7 +11,7 @@ hardware:                       # used from the hardware step onward
   steering_center: 0x80         # protocol neutral
   steering_min: 0x40            # full left lock  (wheel 0%)
   steering_max: 0xC0            # full right lock (wheel 100%)
-  steering_trim_byte: 2         # [MEASURE] added to steering_center so wheel 50% drives straight
+  steering_trim_byte: 3         # [MEASURE] added to steering_center so wheel 50% drives straight
   steering_step_byte: 4         # one A/D key press in the calibration tool
   throttle_stop: 0x80           # motor off (speed 0%)
   throttle_deadband_byte: 0x81  # [MEASURE] first byte that moves the car cleanly (speed just above 0%)
@@ -105,6 +106,9 @@ perception:                     # src/vision/lane_detector.py, distances are cm 
       max_dash_cm: 7.5          # motion blur stretches the real dashes
       edge_brightness_px: 25    # local average, so shadows at the edge of the view are not ink
       max_rows_past_dash: 1
+      # The remembered turn direction (where to search a lost lane) switches sides only ...
+      flip_frames: 3            # ... after this many bends to the other side in a row ...
+      flip_max_away_deg: 60     # ... that do not come from a lane still pointing further back than this
 
   floor:                        # top-down view the lane is searched in
     px_per_cm: 4
@@ -175,15 +179,16 @@ control:                        # src/control/controller.py
     stop_after_s: 1.0           # then stop
 
 control_real:                   # real car only (src/run_real.py); everything else comes from `control`
-  speed_scale: 0.9              # factor on all speeds; + / - change it while running
+  speed_scale: 1.00             # factor on all speeds; + / - change it while running
   max_pct: 56                   # replaces control.speed.max_pct
-  min_turn_pct: 52              # replaces control.speed.min_turn_pct
+  min_turn_pct: 50              # replaces control.speed.min_turn_pct
+  lost_speed_pct: 50            # replaces control.lost.speed_pct; times speed_scale it must stay above the deadband
   max_speed_cm_s: 130           # latency compensation only: replaces sim.car.max_speed_cm_s
   throttle_deadband_pct: 46     # latency compensation only: replaces sim.car.throttle_deadband_pct
   speed_scale_step: 0.05
   speed_scale_min: 0.3
   speed_scale_max: 1.2
-  outside_cm: 5.3               # replaces control.steering.outside_cm; --no-swing sets it to 0
+  outside_cm: 2.0               # replaces control.steering.outside_cm; --no-swing sets it to 0
   stale_frame_stop_s: 0.5       # no new camera frame for this long = stop (docs/SRS.md FR-8.1)
   lost_lane_stop_s: 1.0         # lane not visible for this long = stop
   restart_lock_s: 1.0           # after a stop, SPACE must be left alone this long before it starts a race

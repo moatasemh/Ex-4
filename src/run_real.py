@@ -44,6 +44,8 @@ def real_config(config, speed_scale=None, swing=True):
     for section, keys in ((config["control"]["speed"], ("max_pct", "min_turn_pct")),
                           (config["sim"]["car"], ("max_speed_cm_s", "throttle_deadband_pct"))):
         section.update({key: real[key] for key in keys if key in real})
+    lost = config["control"]["lost"]
+    lost["speed_pct"] = real.get("lost_speed_pct", lost["speed_pct"])
     config["control_real"] = real
     return config
 

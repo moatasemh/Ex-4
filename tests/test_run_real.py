@@ -246,6 +246,20 @@ def test_real_speed_and_car_model_overrides(runner, base):
     assert config["control"]["speed"] == base["control"]["speed"] and config["sim"] == base["sim"]
 
 
+def test_lost_speed_override(runner, env, base):
+    before = copy.deepcopy(base["control"])
+    base["control_real"]["lost_speed_pct"] = 57
+    assert real_config(base)["control"]["lost"]["speed_pct"] == 57
+    assert base["control"] == before  # the simulator keeps its own value
+    # The value from params.yaml is what the car gets when the lane disappears.
+    start_race(runner)
+    env.frame = BLACK
+    drive(runner, 3)
+    assert env.log[-1][1] == pytest.approx(runner.real["lost_speed_pct"] * runner.speed_scale)
+    del base["control_real"]["lost_speed_pct"]  # the override is optional
+    assert real_config(base)["control"]["lost"] == before["lost"]
+
+
 def test_speed_keys_scale_and_clamp(runner, base):
     full = base["control_real"]["max_pct"]
     start = runner.speed_scale
