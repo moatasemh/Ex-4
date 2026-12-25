@@ -113,3 +113,18 @@ The `sim_control` result (`outside_cm` 4.8, `min_turn_pct` 36.5, `max_pct` 51, `
 | Latency 230 ms | 2 / 2.00 % / 33.3 | 2 / 6.67 % / -32.0 |
 
 The faster setup has less margin when the real latency is higher than measured. The next tuning goal should be zero departures, even at a slower pace.
+
+### Post-Track Update (25 Dec 2026)
+
+Two changes from the track sessions affect only the `real` profile: the off-mat fail-safe (`MIN_MAT_AHEAD`) and the `last_turn` anti-flip filter. The tables above keep the 24 December baseline.
+
+| | Train | Validation |
+| :--- | ---: | ---: |
+| Lane found, before | 99.08 % | 98.41 % |
+| Lane found, now | 98.58 % | 97.88 % |
+| `real_score`, before | 87.90 | 89.40 |
+| `real_score`, now | 87.71 | 88.83 |
+
+- Both videos stay above the 97 % limit. The small drop is expected: the detector now reports "no lane" in frames where it used to guess.
+- `sim_score` is still 27.68, because the simulator uses neither change.
+- `real_score` can differ slightly between computers, because video decoding differs.

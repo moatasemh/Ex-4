@@ -88,3 +88,18 @@ Both the calibrated simulator and the physical hardware driver conform to the sa
 - **Observation:** `640 × 360` BGR `numpy.ndarray` frames at ~30 FPS, matching the real car's camera height (`4.0 cm`) and track geometry (`70 × 100 cm`).
 - **Action Space:** Normalized `(wheel_pct, speed_pct)` in `[0, 100]` (`wheel_pct = 50` is straight, `speed_pct = 0` is full stop; no reverse).
 - **Hardware Mapping:** `UDPCarDriver` translates normalized commands into calibrated 16-byte UDP packets with trim, deadband, and safety caps applied transparently.
+
+---
+
+## 7. Step 9 Track Calibration Addendum (25 December 2026)
+
+The measurements above are the Step 4 bench values. Driving on the mat changed two of them for the real car:
+
+| Parameter | Step 4 bench | Step 9 track | Where |
+| :--- | :--- | :--- | :--- |
+| **Steering trim** | `+2` raw bytes | `+3` raw bytes | `hardware.steering_trim_byte: 3` |
+| **Throttle deadband** | Starts at `0x81` (about 0 %) | About 46 % speed under load | `control_real.throttle_deadband_pct: 46` |
+
+The car needs far more throttle to keep moving on the mat than in the bench test. The latency compensation has to know this: otherwise it assumes motion while the car stands still, which caused a steering oscillation of about 3 Hz.
+
+The deadband is set only under `control_real`. The simulator keeps `sim.car.throttle_deadband_pct: 0.0`, so its benchmark results stay comparable. Results: [RESULTS.md](RESULTS.md).

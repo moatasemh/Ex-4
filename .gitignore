@@ -8,6 +8,8 @@ checkpoints/
 recordings/
 runs/
 *.mp4
+!assets/*.mp4
+!assets/*.csv
 *.avi
 *.mkv
 *.log

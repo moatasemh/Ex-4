@@ -67,7 +67,7 @@ The software is strictly partitioned into five decoupled modules communicating t
   - RTSP stream buffering and WiFi latency (~150–400 ms end-to-end).
   - Non-linear throttle deadband and battery-voltage speed drop over consecutive runs.
   - Mechanical steering trim offset (commanded center `0x80` may not drive perfectly straight).
-  - Overhead lab fluorescent lighting causing specular glare on the dark track mat.
+  - Overhead lab fluorescent lighting causing specular glare on the pink track mat (solid black boundaries, dashed black centerline).
 
 ### 2.3 Assumptions & Dependencies
 - The host computer is connected to the car's WiFi AP during physical runs.
@@ -89,14 +89,14 @@ The software is strictly partitioned into five decoupled modules communicating t
 
 ### 3.2 User Interface
 - Real-time OpenCV display window showing the annotated FPV feed (`Wheel: XX%`, `Speed: XX%`, yellow lane centerline, FPS, and mode indicator).
-- Keyboard safety overrides: `SPACE` / `X` (immediate stop + center), `Q` / `ESC` (safe shutdown), `R` (toggle recording).
+- Keyboard safety overrides: `SPACE` (start / stop a race, stop also centers the steering), `+` / `-` (change the speed scale), `Q` / `ESC` (safe shutdown). Every race is recorded automatically.
 - Optional real-time parameter calibration tool (trackbars) saving directly to `config/params.yaml`.
 
 ### 3.3 Telemetry Output Files
 Each recorded run shall generate a timestamped directory containing:
-1. `raw.mp4` — Unmodified original video stream at source resolution and frame rate.
+1. `original.mp4` — Unmodified original video stream at source resolution and frame rate.
 2. `overlay.mp4` — Annotated video showing the detected yellow lane centerline and `Wheel%` / `Speed%` text.
-3. `telemetry.csv` — Comma-separated log with exact header:
+3. `commands.csv` — Comma-separated log with exact header:
    `time,frame,wheel,speed`
    recorded at the original video frame rate (one row per processed frame).
 
@@ -109,13 +109,13 @@ Each recorded run shall generate a timestamped directory containing:
 - **FR-1.2:** In live RTSP mode, a dedicated background reader thread shall continuously drain incoming frames and expose **only the most recent frame** to prevent OpenCV/FFmpeg queue lag.
 
 ### FR-2: Hardware Characterization & Mapping
-- **FR-2.1:** The system shall provide standalone calibration scripts to measure and record empirical RTSP latency, steering trim offset, throttle deadband, and minimum turning radius into a hardware profile.
+- **FR-2.1:** The system shall provide standalone calibration scripts to measure and record empirical RTSP latency, steering trim offset, throttle deadband, and minimum turning radius into `config/params.yaml`.
 - **FR-2.2:** The hardware driver shall map normalized `(wheel%, speed%)` commands to raw UDP bytes using the calibrated trim and deadband parameters.
 
 ### FR-3: Real-Time Perception & Visual Overlay
 - **FR-3.1:** The perception module shall crop each frame to the configured lower ROI to eliminate background laboratory clutter.
-- **FR-3.2:** Using deterministic OpenCV processing, the module shall detect the lane center line (and track boundaries/curbs as fallback) and output a structured `LaneState`: near lateral error, far lookahead error/curvature, detected centerline points, and detection confidence.
-- **FR-3.3:** The module shall gracefully handle dashed-line gaps, checkered start/finish stripes, and temporary line loss on sharp 90°/180° turns by retaining last-known turn direction rather than centering into a wall.
+- **FR-3.2:** Using deterministic OpenCV processing, the module shall detect the lane center line (dashed black, with the solid black boundaries as fallback) and output a structured `LaneState`: near lateral error, far lookahead error/curvature, detected centerline points, and detection confidence.
+- **FR-3.3:** The module shall gracefully handle dashed-line gaps and temporary line loss on sharp 90°/180° turns by retaining last-known turn direction rather than centering into a wall.
 - **FR-3.4:** The module shall render a clean visual overlay drawing the computed centerline in **yellow** and displaying `Wheel: XX%` and `Speed: XX%` on the frame (matching the assignment specification).
 
 ### FR-4: Autonomous Control Loop
@@ -132,10 +132,10 @@ Each recorded run shall generate a timestamped directory containing:
 
 ### FR-6: Tuning, Benchmarking & Diagnostics
 - **FR-6.1:** The system shall include an automated offline benchmark runner that executes repeated simulation trials (including latency/lighting noise) and reports pass rate, laps per minute, and off-track count.
-- **FR-6.2:** The system shall provide a run-summary diagnostic script that distills any physical or simulated run into concise metrics (average FPS, max frame gap, line-loss frames, and failure window snapshot) to support structured engineering debugging.
+- **FR-6.2:** The system shall provide a run-summary diagnostic script that distills any physical or simulated run into concise metrics (average FPS, max frame gap, line-loss frames, and failure window snapshot) to support structured engineering debugging. **Status: partial.** The recorder prints duration, frame count, average FPS and dropped frames after each race. Max frame gap, line-loss frames and the failure snapshot are not implemented.
 
 ### FR-7: Asynchronous Telemetry Recording
-- **FR-7.1:** The recorder shall write `raw.mp4`, `overlay.mp4`, and `telemetry.csv` on a dedicated background worker thread using a bounded queue so disk I/O never stalls the real-time control loop.
+- **FR-7.1:** The recorder shall write `original.mp4`, `overlay.mp4`, and `commands.csv` on a dedicated background worker thread using a bounded queue so disk I/O never stalls the real-time control loop.
 
 ### FR-8: Safety & Fail-Safe Behavior
 - **FR-8.1:** On program exit, unhandled exception, keyboard interrupt (`Ctrl+C` / `Q` / `ESC`), or video stream loss (>500 ms without a new frame), the system shall immediately send repeated stop-and-center UDP commands (at least 10 packets over ~0.5 s) before closing sockets.
@@ -151,17 +151,17 @@ Each recorded run shall generate a timestamped directory containing:
 | **NFR-3** | **Reliability** | The physical car must complete at least **1 full lap in < 60 seconds** without leaving the lane (minimum pass), targeting **4+ clean laps/minute**. |
 | **NFR-4** | **Usability (KISS)** | Any student with basic Python familiarity shall be able to install dependencies, run the simulator, and tune `params.yaml` within 10 minutes following `README.md`. |
 | **NFR-5** | **Maintainability** | Strict separation of concerns across `hardware/`, `perception/`, `control/`, `sim/`, and `recording/`; zero cross-layer coupling. |
-| **NFR-6** | **Reproducibility** | Every recorded run shall snapshot the active `params.yaml` alongside its video and CSV outputs so every result is fully traceable. |
+| **NFR-6** | **Reproducibility** | Every recorded run shall snapshot the active `params.yaml` alongside its video and CSV outputs so every result is fully traceable. **Status: not met.** Race folders hold the videos and the CSV, but no copy of `params.yaml`. |
 
 ---
 
 ## 6. Verification & Stage-Gate Acceptance Criteria
 
-Development shall proceed sequentially through four verifiable gates. No stage may begin until the preceding gate passes:
+Development shall proceed sequentially through four verifiable gates. No stage may begin until the preceding gate passes (one exception was made, see Gate 3):
 
 | Gate | Milestone | Pass Criterion |
 | :--- | :--- | :--- |
-| **Gate 1** | Hardware Characterization | `hardware_profile.json` populated with empirically measured RTSP latency, steering trim, throttle deadband, and safe max speed; live stream runs with minimal stable lag. |
+| **Gate 1** | Hardware Characterization | `config/params.yaml` populated with empirically measured RTSP latency, steering trim, throttle deadband, and safe max speed; live stream runs with minimal stable lag. |
 | **Gate 2** | Offline Perception & Overlay | Processing all instructor FPV videos + manual track recordings produces smooth `overlay.mp4` (yellow centerline + `Wheel%`/`Speed%`) at ≥ 30 FPS with no erratic false detections. |
-| **Gate 3** | Calibrated Simulation Benchmark | Controller completes **≥ 4 clean laps/min** in the latency-calibrated simulator across 10 randomized perturbation runs with **0 lane departures**. |
-| **Gate 4** | Physical Track & Live Demo | **Pass:** ≥ 1 clean lap in < 60 s (tagged in Git immediately). **Target:** Maximize clean laps/min with complete `raw.mp4`, `overlay.mp4`, and `telemetry.csv` artifacts. |
+| **Gate 3** | Calibrated Simulation Benchmark | Controller completes **≥ 4 clean laps/min** in the latency-calibrated simulator across 10 randomized perturbation runs with **0 lane departures**.<br>**Status (25 Dec 2026): not met.** 4 laps in 60 s, but 0 clean laps and 4 lane departures. The benchmark uses 2 fixed perturbed runs, not 10 randomized ones. We made an exception and went on to Gate 4 because the pace target, the regression limits and the fail-safe tests passed, and the remaining motor and steering effects could only be measured on the real track. |
+| **Gate 4** | Physical Track & Live Demo | **Pass:** ≥ 1 clean lap in < 60 s (tagged in Git immediately). **Target:** Maximize clean laps/min with complete `original.mp4`, `overlay.mp4`, and `commands.csv` artifacts.<br>**Status (25 Dec 2026): achieved** on lap count and time: 3 recorded runs reached 3+ laps, each with 3 laps in < 60 s, best run 4 consecutive laps in 64 s (two short/aborted runs at 33.9 s and 30.1 s). Open: the car still runs wide at the 2nd hairpin. See [RESULTS.md](RESULTS.md). |

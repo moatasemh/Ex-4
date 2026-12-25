@@ -12,7 +12,7 @@ The goal of this review is to evaluate existing autonomous driving and RC-car si
 
 Because our primary challenge is bridging the **Sim-to-Real gap** on a budget WiFi FPV RC car while preserving the **KISS (Keep It Simple & Fun)** principle, each candidate is evaluated against five concrete criteria:
 
-1. **Visual FPV Fidelity to Our Track:** Can it render a low-angle FPV camera feed that closely resembles our actual course race mat (`assets/track.jpeg`)—including dark asphalt, dashed white centerline, red-white curbs, checkered start/finish line, and sharp 90°/180° turns?
+1. **Visual FPV Fidelity to Our Track:** Can it render a low-angle FPV camera feed that closely resembles our actual course race mat (`assets/track.jpeg`)—including the pink track mat, solid black boundaries, dashed black centerline, and sharp 90°/180° turns?
 2. **Control & Hardware Imperfection Fidelity:** Does it natively accept normalized `(Wheel%, Speed%)` commands and allow injecting real measured hardware flaws—specifically **RTSP latency (150–400 ms)**, steering trim offset, minimum turning radius, and motor deadband?
 3. **KISS & Setup Friction:** Can any student (not just CS majors) install and run it in under 5 minutes on a standard Windows/Linux laptop with Python and CPU only (no GPU, Docker, or ROS required)?
 4. **Shared Codebase Compatibility:** Can the *exact same* `perception` and `control` Python modules run unchanged against both the simulator and the live RC car?
@@ -50,7 +50,7 @@ Because our primary challenge is bridging the **Sim-to-Real gap** on a budget Wi
 ### 2.6 Custom Lightweight Python FPV Simulator (OpenCV + NumPy)
 - **Overview:** A purpose-built, ~250-line Python simulator that loads the actual top-down photo of our race mat (`assets/track.jpeg`), renders a real-time perspective-projected FPV camera view using inverse homography (`cv2.warpPerspective`), and steps a simple bicycle kinematic model.
 - **Pros:**
-  - **100% Track Match:** Uses the exact course mat textures, lane geometry, curbs, arrows, and checkered line.
+  - **100% Track Match:** Uses the exact course mat textures, lane geometry, solid black boundaries, and dashed black centerline.
   - **Exact Hardware Modeling:** Directly injects empirically measured RTSP latency (FIFO frame/action delay queue), steering trim bias, turning radius, throttle deadband, and synthetic overhead glare/blur.
   - **Zero Extra Dependencies (KISS):** Runs purely on `opencv-python` and `numpy`—already required by the starter script—at 60+ FPS on any laptop CPU.
   - **Drop-In Architecture:** Exposes the exact same `(frame, step(wheel%, speed%))` interface as the real hardware driver, allowing 100% shared perception/control code and automated lap/infraction benchmarking.
@@ -76,6 +76,6 @@ Because our primary challenge is bridging the **Sim-to-Real gap** on a budget Wi
 **Selected Approach:** Construct a **Custom Calibrated Python FPV Simulator** (`src/sim/`).
 
 ### Justification
-1. **Directly Solves the Sim-to-Real Bottleneck:** In budget WiFi RC cars, failures rarely come from subtle 3D suspension physics—they come from **video/control latency, camera perspective geometry, steering radius limits, and lighting glare**. A custom OpenCV perspective simulator lets us model these exact factors cleanly from our real mat image and measured `hardware_profile.json`.
-2. **Strict Compliance with KISS:** Any student who can run `beginner_car_control.py` already has every dependency needed to launch the simulator with a single command (`python -m src.sim`).
+1. **Directly Solves the Sim-to-Real Bottleneck:** In budget WiFi RC cars, failures rarely come from subtle 3D suspension physics—they come from **video/control latency, camera perspective geometry, steering radius limits, and lighting glare**. A custom OpenCV perspective simulator lets us model these exact factors cleanly from our real mat image and measured values in `config/params.yaml`.
+2. **Strict Compliance with KISS:** Any student who can run `beginner_car_control.py` already has every dependency needed to launch the simulator with a single command (`python -m src.sim.run_auto`).
 3. **Rapid Scientific Iteration:** Running our perception and controller headless in Python enables automated 10-trial robustness benchmarks in seconds—allowing us to validate 4+ clean laps/min *with injected latency* before risking a single physical run.

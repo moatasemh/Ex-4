@@ -3,6 +3,34 @@
 An end-to-end, real-time autonomous driving framework for a budget WiFi FPV RC car.
 Built with a **KISS (Keep It Simple & Fun)** architecture so any student—not just CS majors—can connect a car, understand the pipeline, tune parameters without touching code, and run autonomous laps.
 
+> **Verified result: 4 consecutive laps in 64 s.** 3 recorded runs reached 3+ laps, each with 3 laps in under 60 s (two short/aborted runs at 33.9 s and 30.1 s). 41/41 tests passing, `sim_score` 27.68. Details: [docs/RESULTS.md](docs/RESULTS.md)
+>
+> **Known limit:** the car runs slightly wide over the outer line at the 2nd hairpin, so these are completed laps, not laps without a lane departure.
+
+## Live Track Demo
+
+[![Phone view: 4 laps in 64 s](https://img.shields.io/badge/%E2%96%B6_Phone_View-4_Laps_%2F_64_s-e91e63?style=for-the-badge)](./assets/track_demo.mp4)
+[![Car FPV overlay HUD](https://img.shields.io/badge/%E2%96%B6_Car_FPV-Overlay_HUD-2196f3?style=for-the-badge)](./assets/race_overlay_4laps.mp4)
+[![Original FPV video](https://img.shields.io/badge/%E2%96%B6_Original-FPV_Video-4caf50?style=for-the-badge)](./assets/race_original_4laps.mp4)
+[![Commands CSV](https://img.shields.io/badge/CSV-Wheel_%26_Speed-ff9800?style=for-the-badge)](./assets/race_commands_4laps.csv)
+
+All four files show the same 4-lap run:
+
+| File | Content |
+| :--- | :--- |
+| [`race_original_4laps.mp4`](./assets/race_original_4laps.mp4) | Original camera video |
+| [`race_overlay_4laps.mp4`](./assets/race_overlay_4laps.mp4) | Same race with the lane center, `Wheel%` and `Speed%` |
+| [`race_commands_4laps.csv`](./assets/race_commands_4laps.csv) | `time,frame,wheel,speed`, one row per video frame |
+| [`track_demo.mp4`](./assets/track_demo.mp4) | Phone view of the track, recorded before class |
+
+Run it on the car (connect to the car's WiFi first):
+
+```bash
+python -m src.run_real --no-swing
+```
+
+`SPACE` starts and stops a race, `+` / `-` change the speed, `Q` / `ESC` quit. Right after a full battery charge, do a short warm-up run first.
+
 ---
 
 ## 1. Problem Definition
@@ -82,11 +110,11 @@ To keep debugging fast and prevent tangled code, the system is strictly split in
 [RTSP Camera / Sim] ──▶ [Perception] ──▶ [Controller] ──▶ [UDP Car / Sim]
                              │                │
                              ▼                ▼
-                      [Async Recorder: Raw MP4 + Overlay MP4 + CSV]
+                      [Async Recorder: Original MP4 + Overlay MP4 + CSV]
 ```
 
 - `src/hardware/` — Low-latency RTSP reader, UDP packet builder, safety stop, and calibration scripts.
-- `src/perception/` — ROI cropping, lane/centerline extraction, curvature lookahead, and visual overlay.
+- `src/vision/` — Lane/centerline extraction, curvature lookahead, and visual overlay.
 - `src/control/` — Steering & curvature-based speed controller operating purely on normalized perception outputs.
 - `src/sim/` — Top-down to FPV simulator calibrated with real hardware latency and kinematics.
 - `src/recording/` — Background thread writing original video, overlay video, and CSV without blocking control.
@@ -94,20 +122,30 @@ To keep debugging fast and prevent tangled code, the system is strictly split in
 
 ---
 
-## 5. Quick Start (Manual Sanity Check)
-
-Before running any autonomous code, verify WiFi connectivity and manual driving:
+## 5. Quick Start
 
 ```bash
 pip install -r requirements.txt
 ```
+
+### Run the Simulator (no car needed)
+
+```bash
+python -m src.sim.run_auto
+```
+
+The car drives the simulated track on its own. `Q` quits, `R` resets.
+
+### Manual Sanity Check (with the car)
+
+Before running any autonomous code on the car, verify WiFi connectivity and manual driving:
 
 1. Power on the car and connect your computer to the car's WiFi network.
 2. Verify the live feed opens in VLC (`Media > Open Network Stream` → `rtsp://172.16.11.1/live/ch00_1`).
 3. Run the manual starter tool:
 
 ```bash
-python tools/beginner_car_control.py
+python src/beginner_car_control.py
 ```
 
 Click the video window (English keyboard layout) to drive:
@@ -124,14 +162,16 @@ Click the video window (English keyboard layout) to drive:
 
 ---
 
-## 6. Project Roadmap & Deliverables
+## 6. Assignment Steps & Documentation
 
-- [x] **1. Repository, Problem Definition & Scope** (`README.md`)
-- [ ] **2. Software Requirements Specification** (`docs/SRS.md`)
-- [ ] **3. Technical Review of FPV Simulators** (`docs/simulator_review.md`)
-- [ ] **4. Hardware Characterization & Calibrated Simulator** (`src/hardware/`, `src/sim/`)
-- [ ] **5. Simulation Control Loop & Offline Benchmark** (`src/control/`, `tests/`)
-- [ ] **6. Real-Video Lane Detection & Overlay Pipeline** (`src/perception/`)
-- [ ] **7. Training / Tuning Mechanism & Testing Strategy** (`docs/testing_strategy.md`)
-- [ ] **8. Physical Track Runs & Full Telemetry Recording** (Raw + Overlay + CSV)
-- [ ] **9. Live Class Demo & Final Results Summary** (`docs/results.md`)
+- [x] **1. Repository, Problem Definition & Scope** ([README.md](README.md))
+- [x] **2. Software Requirements Specification** ([docs/SRS.md](docs/SRS.md))
+- [x] **3. Technical Review of FPV Simulators** ([docs/simulator_review.md](docs/simulator_review.md))
+- [x] **4. Hardware Characterization & Calibrated Simulator** ([docs/SIMULATOR_VALIDATION.md](docs/SIMULATOR_VALIDATION.md))
+- [x] **5. Modular Control Loop** (`src/control/`, `src/sim/run_auto.py`)
+- [x] **6. Real-Video Lane Detection & Overlay** (`src/vision/`)
+- [x] **7. Training Mechanism & Benchmark** ([docs/TRAINING_AND_BENCHMARK.md](docs/TRAINING_AND_BENCHMARK.md))
+- [x] **8. Testing Strategy** ([docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md))
+- [x] **9. Physical Track Runs & Recording** (`src/run_real.py`, `src/recording/`; [original](./assets/race_original_4laps.mp4), [overlay](./assets/race_overlay_4laps.mp4), [CSV](./assets/race_commands_4laps.csv))
+- [ ] **10. Recorded demo in class** (in-class demo to be recorded live; [track_demo.mp4](./assets/track_demo.mp4) is the pre-class track recording)
+- [x] **11. Conclusion & Results** ([docs/RESULTS.md](docs/RESULTS.md))
